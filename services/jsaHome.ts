@@ -64,6 +64,10 @@ export async function loadJsaHome(operation:'status'|'read'='status'):Promise<Js
  if(!after||!sameOwner(before,after))throw Error('Session changed. Reopen JSA.');
  const r=result.data as JsaHomeState;
  if(!validHome(r,after!))throw Error('Could not verify JSA status.');
+ if(r.shiftState==='open'&&r.shiftId){
+  const shiftId=r.shiftId;
+  await import('./preparedShiftJsa').then(({preparedShiftJsa})=>preparedShiftJsa.confirmShift(shiftId,before)).catch(()=>{});
+ }
  if(operation==='read'&&r.action==='resume'&&(!r.record||r.record.id!==r.active!.id||typeof r.record.signatureImage!=='string'))throw Error('Could not open the current JSA.');
  if(operation==='read'&&r.active?.kind==='governed'&&r.record){
   r.record={...r.record,assessmentArchiveUnavailable:true};

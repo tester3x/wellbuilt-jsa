@@ -25,6 +25,26 @@ test('local frozen assessment wins over cloud authored-only projection, without 
  const legacy={id:'legacy',signatureImage:'old',workflow:'standalone'},cached={id:'signed',assessmentArchiveUnavailable:true},local={id:'signed',assessmentSteps:[{title:'Frozen'}]};
  const rows=mergePreparedHistory([legacy],[cached],[local]);assert.equal(rows.length,2);assert.equal(rows.find(r=>r.id==='signed'),local);assert.equal(rows.find(r=>r.id==='legacy'),legacy);
 });
+test('an unsynced off-shift JSA can end locally and keep its exact signature and event',async()=>{
+ const f=fixture(),periodId='b'.repeat(48);
+ const grant={...f.g,shiftId:null,binding:{jsaPeriodId:periodId},accountGrantId:f.owner.grantId};
+ f.disk.set('bundle/'+grant.id,JSON.stringify(grant));
+ f.disk.set('head/1_'+grant.id,JSON.stringify({...f.owner,id:grant.id,accountGrantId:f.owner.grantId}));
+ const snapshot={printedName:'Driver',stepsAcknowledged:true,stepAcks:{s:true},prepared:{p:true},
+  signature:{mimeType:'image/png',data:'iVBORw0KGgo='},formDate:'2026-11-01'};
+ const event=await f.runtime.record('offline-job','Operator','read',{assessmentHash:'hash',snapshot},grant.id);
+ const eventKey='event/'+periodId+'_'+event.id, original=f.disk.get(eventKey);
+ assert.deepEqual((await f.runtime.localOffShiftStatus()).periods.map(p=>[p.open,p.pending,p.endedOnPhone]),[[true,true,false]]);
+ await f.runtime.endLocalOffShift(periodId);
+ await f.runtime.endLocalOffShift(periodId);
+ assert.deepEqual((await f.runtime.localOffShiftStatus()).periods.map(p=>[p.open,p.pending,p.endedOnPhone]),[[false,true,true]]);
+ assert.equal(f.disk.get(eventKey),original);
+ assert.equal(f.disk.has('receipt/'+event.id),false);
+ assert.equal(projectPreparedJsaHistory(await f.runtime.history(),f.owner)[0].signatureImage,'data:image/png;base64,iVBORw0KGgo=');
+ await assert.rejects(f.runtime.record('next-job','Operator','read',{assessmentHash:'hash',snapshot},grant.id),/ended/);
+ f.owner.driverId='other';
+ assert.deepEqual((await f.runtime.localOffShiftStatus()).periods,[]);
+});
 test('foreign owner and mismatched frozen assessment are refused',()=>{
  const e={companyId:'company',driverId:'driver',grantId:'a',kind:'read',occurredAtMs:1,snapshot:{signature:{data:'png'}}},g={companyId:'company',driverId:'driver',id:'a',assessments:[]};
  assert.deepEqual(projectPreparedJsaHistory([{event:e,grant:g}],{companyId:'company',driverId:'driver'}),[]);
