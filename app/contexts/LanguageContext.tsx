@@ -33,6 +33,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     "Date not recorded": "Fecha no registrada",
     "JSA number": "Número de JSA",
+    "Could not prepare the JSA draft. Please try again.": "No se pudo preparar el borrador del JSA. Inténtelo de nuevo.",
     "Signed report": "Informe firmado",
     "On shift": "En turno",
     "Off shift": "Fuera de turno",

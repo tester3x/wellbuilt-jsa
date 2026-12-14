@@ -1,5 +1,6 @@
 import {usePreparedRead} from '../services/PreparedJsaFlow';
 import { assignedJsaNumber } from '../services/jsaResumeProjection';
+import { readStandaloneDraftReference } from '../services/jsaDraftReference';
 import { BrandedAlert as Alert } from '../services/brandedAlert';
 import {loadTaskSelectionDraft,freezeTaskSelectionDraft} from '../services/jsaTaskSelectionDraft';
 import TaskAssessmentPicker from '../components/TaskAssessmentPicker';
@@ -199,6 +200,17 @@ const pusher = (params.pusher as string) || "";
 const wellName = jobHandoff.wellName;
 const otherInfo = (params.otherInfo as string) || "";
 const jsaSessionId = (params.jsaSessionId as string) || "";
+  const [standaloneReference, setStandaloneReference] = useState<{sessionId:string;number:string} | null>(null);
+  useEffect(() => {
+    let active = true;
+    setStandaloneReference(null);
+    if (jobHandoff.source === 'nav_params' && !preparedRead) {
+      void readStandaloneDraftReference(jsaSessionId).then(draft => {
+        if (active) setStandaloneReference(draft);
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [jobHandoff.source, jsaSessionId, preparedRead]);
 
 // Parse wells and locations arrays
 const wellsList = useMemo(() => {
@@ -410,7 +422,9 @@ const locationsList = useMemo(() => {
                 : { jobActivityName },
             )}
             date={date}
-            jsaNumber={assignedJsaNumber(params.jsaNumber)}
+            jsaNumber={standaloneReference?.sessionId === jsaSessionId
+              ? standaloneReference.number
+              : assignedJsaNumber(params.jsaNumber)}
           />
 
           {/* Step */}

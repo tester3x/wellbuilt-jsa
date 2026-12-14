@@ -8,6 +8,7 @@ import { loadUsableGovernedSession } from './sso/jsaGovernedAuthLive';
 import {subscribeGovernedSessionRevision} from './sso/jsaRuntime';
 import { loadLaunchContext } from './sso/jsaRuntime';
 import { adaptGovernedSnapshot } from './sso/jsaArtifactSnapshot';
+import { standaloneJsaRecordId } from './jsaDraftReference';
 
 export async function standaloneCall(body: Record<string, unknown>): Promise<any> {
   const session = await loadUsableGovernedSession();
@@ -67,7 +68,7 @@ export async function persistStandaloneJsa(payload: any): Promise<any> {
   if (!session || payload.driverId !== session.driverId || payload.companyId !== session.companyId || payload.workflow !== 'standalone') throw new Error('JSA owner mismatch.');
   const snapshot = adaptGovernedSnapshot(payload);
   if (!snapshot.ok) throw new Error('JSA signature or inspection data is incomplete.');
-  const recordId = payload.standaloneRecordId || (await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${session.companyId}:${session.driverId}:${payload.id}`)).slice(0,43);
+  const recordId = payload.standaloneRecordId || await standaloneJsaRecordId(session, payload.id);
   return standaloneCall({ operation: 'create', recordId, snapshot: snapshot.value, job: {
     ...(payload.templateRefs?.length ? {templateRefs:payload.templateRefs} : {}),
     ...(payload.assessmentSteps?.length ? {assessmentSteps:payload.assessmentSteps} : {}),

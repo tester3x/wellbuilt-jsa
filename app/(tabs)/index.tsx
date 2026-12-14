@@ -2039,6 +2039,7 @@ export default function JsaHomeScreen() {
       return true;
     }catch{Alert.alert(t('Error'),t('Could not load your JSAs. Check your sign-in and retry.'));return false;}
   };
+  const draftStartInFlight = useRef(false);
   const handleNext = async () => {
     if (!handleNextAllowed(workflowIsolation.blocked)) return;
     if (isNextDisabled) return;
@@ -2091,6 +2092,21 @@ export default function JsaHomeScreen() {
     }
     if (nextDest === 'fail') return;
 
+    let jsaSessionId = Date.now().toString();
+    if (jobHandoff.source === 'nav_params' && !isSsoMode) {
+      if (draftStartInFlight.current) return;
+      draftStartInFlight.current = true;
+      try {
+        const { createStandaloneDraftReference } = await import('../../services/jsaDraftReference');
+        jsaSessionId = (await createStandaloneDraftReference()).sessionId;
+      } catch {
+        Alert.alert(t('Error'), t('Could not prepare the JSA draft. Please try again.'));
+        return;
+      } finally {
+        draftStartInFlight.current = false;
+      }
+    }
+
     router.push({
       pathname: "/steps",
       params: {
@@ -2105,7 +2121,7 @@ export default function JsaHomeScreen() {
         location: addedLocations[0] || locationInput.trim(),
         locations: JSON.stringify(addedLocations),
         date,
-        jsaSessionId: Date.now().toString(),
+        jsaSessionId,
       },
     });
   };
