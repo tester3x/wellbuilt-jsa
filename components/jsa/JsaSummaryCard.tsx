@@ -16,6 +16,7 @@ type Props = {
    */
   rows: LocationActivityRow[];
   date: string;
+  jsaNumber?: string;
   signedAt?: string;
   compact?: boolean;
   onAddLocation?:()=>void;
@@ -32,7 +33,7 @@ type Props = {
  *   4. Value row(s): location left, activity right
  *   5. Date
  */
-export function JsaSummaryCard({ driverName, truckNumber, rows, date,signedAt,onAddLocation,compact=false }: Props) {
+export function JsaSummaryCard({ driverName, truckNumber, rows, date, jsaNumber, signedAt,onAddLocation,compact=false }: Props) {
   const { t } = useLanguage();
 
   if (compact) return (
@@ -88,7 +89,14 @@ export function JsaSummaryCard({ driverName, truckNumber, rows, date,signedAt,on
         )}
       </View>
       <View style={styles.separator} />
-      <Row label={t("Date")} value={date || "-"} />
+      {jsaNumber ? (
+        <View style={styles.row}>
+          <Text style={styles.label}>{t("Date")} <Text style={styles.dateWithReference}>{date || "-"}</Text></Text>
+          <Text style={styles.value} accessibilityLabel={`${t("JSA number")} ${jsaNumber}`}>{jsaNumber}</Text>
+        </View>
+      ) : (
+        <Row label={t("Date")} value={date || "-"} />
+      )}
       {!!signedAt && <Row label={t("Signed")} value={signedAt} />}
     </View>
   );
@@ -129,6 +137,11 @@ const styles = StyleSheet.create({
     textAlign: "right",
     flex: 1,
     marginLeft: 12,
+  },
+  dateWithReference: {
+    color: colors.textDark,
+    fontSize: 14,
+    fontWeight: "600",
   },
   locationActivitySection: {
     paddingVertical: 4,

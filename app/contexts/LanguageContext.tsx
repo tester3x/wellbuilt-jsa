@@ -32,6 +32,7 @@ const translations: Record<Language, Record<string, string>> = {
     "This saves supplemental information separately, available offline and synced to your account. The original signed JSA is unchanged.": "Esto guarda información complementaria por separado, disponible sin conexión y sincronizada con su cuenta. El JSA firmado original no cambia.",
 
     "Date not recorded": "Fecha no registrada",
+    "JSA number": "Número de JSA",
     "Signed report": "Informe firmado",
     "On shift": "En turno",
     "Off shift": "Fuera de turno",

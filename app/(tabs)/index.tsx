@@ -1,6 +1,6 @@
 import OffShiftJsaCard from '../../components/OffShiftJsaCard';
 import {jsaHomeMessage} from '../../services/jsaHomePresentation';
-import {jsaDisplayReference} from '../../services/jsaResumeProjection';
+import {assignedJsaNumber, jsaDisplayReference} from '../../services/jsaResumeProjection';
 import { BrandedAlert as Alert } from '../../services/brandedAlert';
 import SearchResults from '../../components/SearchResults';
 import { jsaHistoryNotice } from '../../services/jsaHistoryNotice';
@@ -2156,6 +2156,7 @@ export default function JsaHomeScreen() {
         location: locationsForParam[0] || continueJsa.location || '',
         locations: JSON.stringify(locationsForParam),
         date: localCalendarDate(),
+        jsaNumber: assignedJsaNumber(continueJsa.jsaNumber),
         jsaSessionId: Date.now().toString(),
       },
     });

@@ -1,4 +1,5 @@
 import {usePreparedRead} from '../services/PreparedJsaFlow';
+import { assignedJsaNumber } from '../services/jsaResumeProjection';
 import { BrandedAlert as Alert } from '../services/brandedAlert';
 import {loadTaskSelectionDraft,freezeTaskSelectionDraft} from '../services/jsaTaskSelectionDraft';
 import TaskAssessmentPicker from '../components/TaskAssessmentPicker';
@@ -174,6 +175,7 @@ export function StepsWorkflow({
   wellName?: string;
   otherInfo?: string;
   jsaSessionId?: string;
+  jsaNumber?: string;
 }>();
   const params = preparedRead?.params || routeParams;
 
@@ -408,6 +410,7 @@ const locationsList = useMemo(() => {
                 : { jobActivityName },
             )}
             date={date}
+            jsaNumber={assignedJsaNumber(params.jsaNumber)}
           />
 
           {/* Step */}

@@ -4,6 +4,10 @@ export function jsaDisplayReference(value:unknown):string {
  const text=typeof value==='string'?value:'';
  return /^JSA-[A-Za-z0-9_-]{40,}$/.test(text)?'Pending sync':text;
 }
+/** The human reference issued by the server, without draft or sync placeholders. */
+export function assignedJsaNumber(value: unknown): string | undefined {
+  return typeof value === 'string' && /^JSA-\d{8}-\d{6}-\d{6}$/.test(value) ? value : undefined;
+}
 export function enrichResumedJsa(record:any,rows:any[],owner:{companyId:string;driverId:string},adapt:(v:any)=>any){
  const original=rows.find(r=>r.governedRequestRef===record.id&&r.companyId===owner.companyId&&(r.driverId===owner.driverId||!r.driverId&&r.driverHash===owner.driverId));
  if(!original)return record;
