@@ -1,0 +1,46 @@
+{
+  "package": "com.syconik801.jsaapp",
+  "reservationTagObject": "651217c3872a62d6cea561a367f69f82a7c93504",
+  "signingSha256": "fc833ec7502cead7c5f7b0e5e394a2f7958ded629e92edb5ec7ff9522722d459",
+  "artifact": "C:\\dev\\release-artifacts\\jsa-126-d7a0181\\com.syconik801.jsaapp-vc126.apk",
+  "versionCode": 126,
+  "apkSha256": "56323824641ee8d9ec69dce6854f2bca9411636da654e6e666a78310a9b5456d",
+  "sourceCommit": "d7a0181c12963274a48dbdf334b5edc27528ab86",
+  "inPlace": true,
+  "reservation": "android-release-v126",
+  "branch": "feat/jsa-register-join-code-20260917",
+  "buildMethod": "Registered home, local Gradle release, arm64",
+  "sourcePushed": true,
+  "installed": true,
+  "backendDeployed": false,
+  "checks": [
+    "test-jsaDocument.log",
+    "test-jsaDraftReference.log",
+    "test-jsaHistorySummary.log",
+    "test-jsaHomeClient.log",
+    "test-jsaHomeOffline.log",
+    "test-jsaHomePresentation.log",
+    "test-jsaLocationAssessment.log",
+    "test-jsaResumeProjection.log",
+    "test-preparedHistory.log",
+    "test-preparedHistoryCloud.log",
+    "test-preparedOriginalFlow.log",
+    "types.log"
+  ],
+  "evidence": "C:/dev/release-artifacts/jsa-sync-locations-20261223/j",
+  "devices": [
+    {
+      "model": "SM-S928U",
+      "verifiedAt": "2026-12-24T05:26:02.6203754Z",
+      "installedHashMatched": true,
+      "firstInstallRetained": true
+    },
+    {
+      "model": "SM-F966U1",
+      "verifiedAt": "2026-12-24T05:26:43.8102149Z",
+      "installedHashMatched": true,
+      "firstInstallRetained": true
+    }
+  ],
+  "summary": "Off-shift receipt retry and distinct JSA locations. S24 Open JSAs passed before Fold install. Fold recovered one signed record and three linked events via normal sync. Four server receipts verified. No pending warning after reopening. Saved report showed seven distinct locations. No manual data edits. Monitor next offline cycle."
+}
