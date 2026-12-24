@@ -2,11 +2,11 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {createPreparedJsaRuntime}=require('../modules/wellbuilt-platform/preparedJsa');
 function leaf(file){const m={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m,m.exports);return m.exports;}
 const {projectPreparedJsaHistory,mergePreparedHistory}=leaf('services/preparedJsaHistory.ts');
-function fixture(){
+function fixture(deliver){
  const disk=new Map(),owner={uid:'uid',companyId:'company',driverId:'driver',grantId:'login'};let now=100,count=0;
  const a={contentHash:'hash',steps:[{id:'s',title:'Original frozen assessment',items:[]}],preparedItems:[{id:'p'}],ppeItems:[]};
  const g={version:1,id:'a'.repeat(64),companyId:'company',driverId:'driver',shiftId:'2026-11-01_090000',binding:{jsaPeriodId:'period'},issuedAtMs:1,expiresAtMs:1000,mode:'per_job',allowAcknowledge:true,operators:['Operator'],assessments:[a]};
- const runtime=createPreparedJsaRuntime({owner:async()=>owner,now:()=>now,mint:async()=>String(++count).padStart(43,'r'),hash:async()=>'',call:async()=>({version:1,grant:g}),
+ const runtime=createPreparedJsaRuntime({owner:async()=>owner,now:()=>now,mint:async()=>String(++count).padStart(43,'r'),hash:async()=>'',call:async body=>body.operation==='commit'&&deliver?deliver(body):({version:1,grant:g}),
  store:{keys:async()=>[...disk.keys()],read:async k=>disk.get(k)||null,write:async(k,v)=>{disk.set(k,v);},writeBatch:async rows=>rows.forEach(r=>disk.set(r.key,r.value))}});
  return {runtime,disk,g,a,owner,setNow:n=>now=n};
 }
@@ -60,4 +60,26 @@ test('explicit same-owner local/server link yields one immutable signed card ret
  assert.equal(mergePreparedHistory([{...local,companyId:'other'}],[server],[]).length,2);
  assert.equal(mergePreparedHistory([{...local,governedRequestRef:'other'}],[server],[]).length,2);
  assert.equal(mergePreparedHistory([local],[],[])[0],local,'offline local record remains accessible');
+});
+test('retry only missing off-shift evidence, retain refused event and clear only after matching receipt',async()=>{
+ let refuse=true,attempts=0;
+ const f=fixture(({event})=>{
+   attempts++;
+   if(refuse)throw Object.assign(Error('review'),{details:{reason:'job_owner'}});
+   return {version:1,state:'confirmed',eventId:event.id,eventHash:'',recordId:'confirmed'};
+ });
+ const id='b'.repeat(48),g={...f.g,shiftId:null,binding:{jsaPeriodId:id},accountGrantId:f.owner.grantId};
+ f.disk.set('bundle/'+g.id,JSON.stringify(g));
+ f.disk.set('head/1_'+g.id,JSON.stringify({...f.owner,id:g.id,accountGrantId:f.owner.grantId}));
+ const event=await f.runtime.record('job','Operator','read',{assessmentHash:'hash',snapshot:{printedName:'Driver',stepsAcknowledged:true,stepAcks:{s:true},prepared:{p:true},signature:{mimeType:'image/png',data:'iVBORw0KGgo='},formDate:'2026-11-01'}},g.id);
+ const status=async()=>(await f.runtime.localOffShiftStatus()).periods[0];
+ assert.deepEqual((await status()).missing,[event.id]);
+ assert.equal((await f.runtime.drain([event.id]))[0].code,'job_owner');
+ assert.equal((await status()).pending,true);
+ refuse=false;
+ await f.runtime.drain((await status()).missing);
+ assert.equal((await status()).pending,false);
+ await f.runtime.drain((await status()).missing);
+ assert.equal(attempts,2);
+ assert.equal((await f.runtime.readEvent(event.id)).snapshot.signature.data,'iVBORw0KGgo=');
 });

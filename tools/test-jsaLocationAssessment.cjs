@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),ts=require('typescript');
-function load(file){const exports={};new Function('exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(exports,p=>load(path.resolve(path.dirname(file),p+'.ts')));return exports;}
+function load(file){const exports={};new Function('exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(exports,p=>p.startsWith('.')?load(path.resolve(path.dirname(file),p+'.ts')):require(p));return exports;}
 const {locationAssessmentFields,selectedAssessmentLabels}=load(path.resolve('services/jsaAssessmentLabels.ts'));
 const record={snapshot:{ppeSelected:{'fr-clothing':true,'h2s-monitor':true,'hard-hat':false},ppeOtherItems:['Custom item']},job:{assessmentPpeItems:[{id:'fr-clothing',label:'Company FR clothing'}]}};
 const before=JSON.stringify(record),fields=locationAssessmentFields(record);

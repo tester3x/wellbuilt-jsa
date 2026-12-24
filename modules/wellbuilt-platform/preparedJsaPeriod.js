@@ -43,8 +43,10 @@ exports.createPreparedJsaPeriod = function ({ read, rows, write, check, hash, no
     && (!shift || !shift.open && g.issuedAtMs > shift.endedAt));
    if (!evidence.length && !requests.some(r => grantIds.has(r.grantId))) continue;
    const marker = await read('ended/' + id, o);
-   const pending = (await Promise.all(evidence.map(e => read('receipt/' + e.id, o)))).some(r => !r);
-   result.push({ id, open: current.length > 0 && !marker, signed, pending,
+   const receipts=await Promise.all(evidence.map(e=>read('receipt/'+e.id,o)));
+   const missing=evidence.filter((e,i)=>!receipts[i]).map(e=>e.id);
+   const pending=missing.length>0;
+   result.push({ id, open: current.length > 0 && !marker, signed, pending, missing,
     endedOnPhone: marker?.reason === 'driver_ended_off_shift_locally',
     startedAt: Math.min(...periodGrants.map(g => g.offShiftPeriod?.startedAtMs ?? g.issuedAtMs)) });
   }

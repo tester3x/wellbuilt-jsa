@@ -2,21 +2,35 @@
  * shift closure or replace their signed content with a current template. */
 const text = (value: unknown) => typeof value === 'string' && value.trim() !== '-' ? value.trim() : '';
 const array = (value: unknown): any[] => Array.isArray(value) ? value : [];
-const distinct = (values: string[]) => [...new Map(values.filter(Boolean).map(value => [value.toLowerCase(), value])).values()];
+const distinct = (values: string[]) => Array.from(new Map(values.filter(Boolean).map(value => [value.toLowerCase(), value])).values());
 const activitiesByCode: Record<string, string> = { pw: 'Production Water', sw: 'Service Work', fw: 'Fresh Water' };
 const activity = (value: unknown) => activitiesByCode[text(value).toLowerCase()] || text(value);
 function instant(value: unknown): Date | null {
   const date = typeof value === 'number' || typeof value === 'string' && /^\d{13}$/.test(value) ? new Date(Number(value)) : text(value) ? new Date(text(value)) : null;
   return date && Number.isFinite(date.getTime()) ? date : null;
 }
+export function savedLocationRows(record:any){
+ const rows=new Map<string,{name:string;activities:Set<string>}>();
+ const add=(name:unknown,kind:unknown)=>{
+   const clean=text(name).replace(/\s+/g,' ');
+   if(!clean)return;
+   const key=clean.toLowerCase(),row=rows.get(key)||{name:clean,activities:new Set<string>()};
+   const task=activity(kind);
+   if(task)row.activities.add(task);
+   rows.set(key,row);
+ };
+ for(const j of [...array(record.coveredJobs),...array(record.historyContext?.coveredJobs)]){
+   add(j?.wellName,j?.jobType);add(j?.dropOff||j?.hauledTo||j?.disposalName||j?.disposal,j?.jobType);
+ }
+ for(const loc of [...array(record.wells),...array(record.locations),...array(record.historyContext?.locations),...array(record.displayCorrection?.locations),...array(record.additions),...array(record.historyContext?.additions)]){
+   add(typeof loc==='string'?loc:loc?.location||loc?.name,loc?.activity||loc?.jobType);
+ }
+ add(record.wellName,record.jobActivityName);add(record.location,record.task);
+ return Array.from(rows.values(),row=>({name:row.name,resolvedActivity:Array.from(row.activities).join(' / ')||activity(record.jobActivityName||record.task)}));
+}
 export function jsaHistorySummary(record: any, locale = 'en-US') {
   const wells = array(record.wells), places = [...array(record.locations), ...array(record.historyContext?.locations), ...array(record.displayCorrection?.locations)], jobs = [...array(record.coveredJobs), ...array(record.historyContext?.coveredJobs)], additions = [...array(record.additions), ...array(record.historyContext?.additions)];
-  const locations = distinct([
-    ...wells.map(row => typeof row === 'string' ? text(row) : text(row?.name)),
-    ...places.map(row => typeof row === 'string' ? text(row) : text(row?.name || row?.location)),
-    ...jobs.flatMap(row => [text(row?.wellName), text(row?.dropOff || row?.hauledTo)]),
-    ...additions.map(row => text(row?.location || row?.name)), text(record.wellName), text(record.location),
-  ]);
+  const locations = savedLocationRows(record).map(row=>row.name);
   const activities = distinct([
     ...wells.map(row => activity(row?.jobType || row?.activity)),
     ...places.map(row => activity(row?.jobType || row?.activity)),

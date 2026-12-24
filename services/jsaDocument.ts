@@ -32,13 +32,26 @@ function locationSections(r:any,t:Translator,locale:string){
  const standaloneRows=[...originals.map(item=>({...item,meta:`${t('Original')} · ${signedAt}`,different:false})),...additions.map((a:any)=>({location:a.location,activity:a.activity,meta:`${t('Added')} · ${signingTime(a.acknowledgedAtMs,locale,t('Not recorded'))}`,different:additionHasDifferences(a)}))];
  const jobs=[...(Array.isArray(r.coveredJobs)?r.coveredJobs:[]),...(Array.isArray(r.historyContext?.coveredJobs)?r.historyContext.coveredJobs:[])];
  const unique=new Set<string>();
- const jobRows=jobs.flatMap((j:any)=>[j.wellName,j.dropOff].filter(Boolean).map((name:string)=>({location:name,activity:j.jobType||'',
+ const jobRows=jobs.flatMap((j:any)=>[j.wellName,j.dropOff||j.hauledTo||j.disposalName||j.disposal].filter(v=>typeof v==='string'&&v.trim()&&v.trim()!=='-').map((name:string)=>({location:name.trim(),activity:j.jobType||'',
    meta:`${t(j.source==='linked_job'?'Linked job':j.method==='read_and_acknowledged'?'Original':'Acknowledged')} · ${signingTime(j.recordedAtMs,locale,t('Not recorded'))}`,different:false}))).filter((row:any)=>{
    const key=JSON.stringify([String(row.location).trim().toLowerCase(),String(row.activity).trim().toLowerCase()]);
    if(unique.has(key))return false;unique.add(key);return true;
  });
- const jobLocations=new Set(jobs.flatMap((j:any)=>[j.wellName,j.dropOff]).filter(Boolean).map((v:string)=>v.trim().toLowerCase()));
- const rows=[...(r.displayCorrection?.locations||[]).map((name:string)=>({location:name,activity:'',meta:t('Confirmed supplemental information'),different:false})),...jobRows,...standaloneRows.filter(row=>row.different||!jobLocations.has(String(row.location||'').trim().toLowerCase())),...(r.historyContext?.locations||[]).filter((name:any)=>typeof name==='string'&&!jobLocations.has(name.trim().toLowerCase())&&!seen.has(name.trim().toLowerCase())).map((name:string)=>({location:name,activity:'',meta:t('Recorded location'),different:false}))];
+ const jobLocations=new Set(jobRows.map(row=>row.location.toLowerCase()));
+ const allRows=[...(r.displayCorrection?.locations||[]).map((name:string)=>({location:name,activity:'',meta:t('Confirmed supplemental information'),different:false})),...jobRows,...standaloneRows.filter(row=>row.different||!jobLocations.has(String(row.location||'').trim().toLowerCase())),...(r.historyContext?.locations||[]).filter((name:any)=>typeof name==='string'&&!jobLocations.has(name.trim().toLowerCase())&&!seen.has(name.trim().toLowerCase())).map((name:string)=>({location:name,activity:'',meta:t('Recorded location'),different:false}))];
+ // Keep the first reference and all distinct activities for a stop. Preserve every safety exception below.
+ const grouped=new Map<string,any>();
+ for(const row of allRows){
+   const name=String(row.location||'').trim().replace(/\s+/g,' ');
+   if(!name||name==='-')continue;
+   const key=name.toLowerCase(), prior=grouped.get(key);
+   if(!prior){grouped.set(key,{...row,location:name});continue;}
+   const activity=String(row.activity||'').trim();
+   if(activity && !String(prior.activity||'').toLowerCase().split(' / ').includes(activity.toLowerCase()))
+     prior.activity=[prior.activity,activity].filter(Boolean).join(' / ');
+   if(row.different){prior.different=true;prior.meta=row.meta;}
+ }
+ const rows=Array.from(grouped.values());
  const covered=rows.length?`<section class="location-block"><h2>${escape(t('Locations covered'))}</h2>${rows.map((row:any)=>`<div class="location-row"><div><b>${row.different?'* ':''}${escape(row.location)}</b><span>${escape(row.activity||'—')}</span></div><small>${escape(row.meta)}</small></div>`).join('')}${additions.length?`<p class="location-note">${escape(t('Added locations without an * were acknowledged under the same company assessment. Location-specific differences are listed separately.'))}</p>`:''}</section>`:'';
  const changed=additions.filter(additionHasDifferences);
  const differences=changed.length?`<section class="location-block"><h2>${escape(t('Location-specific differences'))}</h2>${changed.map((a:any)=>`<div class="difference"><h3>* ${escape(a.location)} · ${escape(a.activity)}</h3>${a.conditionsDiffer===true||a.conditionsDiffer===undefined?`<div><b>${escape(t('Additional hazards:'))}</b> ${escape(a.hazards)}</div><div><b>${escape(t('Additional controls:'))}</b> ${escape(a.controls)}</div>${a.ppe?`<div><b>${escape(t('PPE changes:'))}</b> ${escape(a.ppe)}</div>`:''}`:''}${a.taskAssessment?`<h3>${escape(t('Additional task assessment'))}</h3>${(a.taskAssessment.templates||[]).map((template:any)=>`<div>${escape(template.name)} · ${escape(t('Version'))} ${escape(template.version)}</div>`).join('')}${(a.taskAssessment.steps||[]).map((s:any)=>`<h3>${escape(t(s.title))}</h3>${(s.items||[]).map((i:any)=>`<div class="item"><b>${escape(t('Hazard:'))}</b> ${escape(t(i.hazard))}<br><b>${escape(t('Controls:'))}</b> ${escape(t(i.controls))}</div>`).join('')}`).join('')}${(a.taskAssessment.ppeItems||[]).length?`<div><b>${escape(t('PPE:'))}</b> ${(a.taskAssessment.ppeItems||[]).map((p:any)=>escape(t(p.label))).join(', ')}</div>`:''}${(a.taskAssessment.preparedItems||[]).length?`<div><b>${escape(t('Preparation:'))}</b> ${(a.taskAssessment.preparedItems||[]).map((p:any)=>escape(t(p.label))).join(', ')}</div>`:''}`:''}<small>${escape(t('Acknowledged'))} ${escape(signingTime(a.acknowledgedAtMs,locale,t('Not recorded')))}</small></div>`).join('')}</section>`:'';

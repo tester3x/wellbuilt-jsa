@@ -6,9 +6,9 @@ export function projectPreparedJsaHistory(entries:any[], owner:{companyId:string
    ||e.kind!=='read'||e.grantId!==g.id||!Number.isFinite(e.occurredAtMs)||!e.snapshot?.signature?.data)continue;
   const a=g.assessments?.find((a:any)=>a.contentHash===e.assessmentHash);if(!a)continue;
   const s=e.snapshot,wellName=job?.wellName||'',activity=job?.jobType||'';
-  const covered=[{jobRef:e.jobRef,wellName,jobType:activity,recordedAtMs:e.occurredAtMs,method:'read_and_acknowledged'},
+  const covered=[{jobRef:e.jobRef,wellName,jobType:activity,dropOff:job?.dropOff||job?.hauledTo||job?.disposalName||job?.disposal||'',recordedAtMs:e.occurredAtMs,method:'read_and_acknowledged'},
    ...coveredJobs.filter((x:any)=>x.event?.companyId===owner.companyId&&x.event?.driverId===owner.driverId&&x.event?.fullReadId===e.id)
-    .map((x:any)=>({jobRef:x.event.jobRef,wellName:x.job?.wellName||'',jobType:x.job?.jobType||'',recordedAtMs:x.event.occurredAtMs,method:x.event.kind}))];
+    .map((x:any)=>({jobRef:x.event.jobRef,wellName:x.job?.wellName||'',jobType:x.job?.jobType||'',dropOff:x.job?.dropOff||x.job?.hauledTo||x.job?.disposalName||x.job?.disposal||'',recordedAtMs:x.event.occurredAtMs,method:x.event.kind}))];
   out.push({...s,...owner,id:e.id,workflow:'prepared',state:'saved',jobRef:e.jobRef,
    shiftId:g.shiftId,jsaPeriodId:g.binding?.jsaPeriodId,driverHash:owner.driverId,
    timestamp:new Date(e.occurredAtMs).toISOString(),date:s.formDate||g.policyDay,

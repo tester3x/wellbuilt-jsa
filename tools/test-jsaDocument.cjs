@@ -45,3 +45,6 @@ const operatorRecord={...linkedRecord,operator:'',historyContext:{...linkedRecor
 const supplemental={...record,operator:'',wells:[],locations:[],displayCorrection:{operator:'Confirmed Company',locations:['Confirmed Site'],confirmedBy:'Confirming driver',confirmedAtMs:1000,reason:'Verified dispatch'}};const frozenSupplemental=JSON.stringify(supplemental);for(const width of [undefined,3,4]){const html=jsaDocumentHtml(supplemental,width);for(const text of ['Confirmed Company','Confirmed Site','Supplemental information','Confirming driver','Verified dispatch','The original signed JSA is unchanged.'])assert.ok(html.includes(text),text);}assert.equal(JSON.stringify(supplemental),frozenSupplemental);
 
 for(const width of [undefined,3,4]){const html=jsaDocumentHtml(record,width);assert.ok(html.includes('.signature img{background:#fff;filter:none}'));assert.ok(html.includes(record.signatureImage));}
+const repeated=jsaDocumentHtml({...record,coveredJobs:[{wellName:'First',dropOff:'Hydro Clear',jobType:'PW'},{wellName:'Second',dropOff:' HYDRO  CLEAR ',jobType:'Service'}]});
+assert.equal((repeated.match(/<b>Hydro Clear<\/b>/gi)||[]).length,1);
+assert.ok(repeated.includes('PW / Service'));

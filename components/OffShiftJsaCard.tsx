@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { AppState, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { getApp } from 'firebase/app';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -14,7 +14,7 @@ const callPeriod = (body: object) =>
     getFunctions(getApp()), 'jsaOffShiftPeriod',
   )(body);
 
-type LocalPeriod = { id: string; open: boolean; pending: boolean; endedOnPhone: boolean };
+type LocalPeriod = { id: string; open: boolean; pending: boolean; missing: string[]; endedOnPhone: boolean };
 const closeRequests = new Map<string, Promise<void>>();
 function finishCloudClose(owner: string, periodId: string): Promise<void> {
   const key = owner + ':' + periodId;
@@ -35,15 +35,40 @@ export default function OffShiftJsaCard() {
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [local, setLocal] = useState<{ owner: string; periods: LocalPeriod[] }>({ owner: '', periods: [] });
+  const [delivery,setDelivery]=useState({owner:'',text:''});
+  const [attempt,retry]=useState(0);
   const [cloudCloseError, setCloudCloseError] = useState('');
   useFocusEffect(useCallback(() => {
     let active = true;
-    if (owner) void preparedShiftJsa.localOffShiftStatus().then(
-      ({ periods }: { periods: LocalPeriod[] }) => { if (active) setLocal({ owner, periods }); },
-      () => { if (active) setLocal({ owner, periods: [] }); },
-    );
-    return () => { active = false; };
-  }, [owner, home.state, revision]));
+    let running=false;
+    async function refresh(){
+      if(!active||running||!owner)return;
+      running=true;
+      const show=(text:string)=>{if(active)setDelivery({owner,text});};
+      try{
+        const before:LocalPeriod[]=(await preparedShiftJsa.localOffShiftStatus()).periods;
+        if(!active)return;
+        setLocal({owner,periods:before});
+        const ids=before.flatMap(p=>p.missing);
+        if(!ids.length){show('');return;}
+        show('Syncing saved JSA updates');
+        const outcomes=await preparedShiftJsa.drain(ids);
+        if(!active)return;
+        const after:LocalPeriod[]=(await preparedShiftJsa.localOffShiftStatus()).periods;
+        if(!active)return;
+        setLocal({owner,periods:after});
+        const left=new Set(after.flatMap(p=>p.missing));
+        if(!left.size){show('');return;}
+        const failed=outcomes.find((r:any)=>!r.confirmed&&left.has(r.id));
+        const reason=failed?.code==='job_owner'?'Job missing or owner unverified':failed?.code==='off_shift_period_conflict'?'JSA period conflict':'Confirmation unavailable';
+        show([reason,failed?.at?new Date(failed.at).toLocaleString():'',failed?.jobRef?'Job '+failed.jobRef:''].filter(Boolean).join(' / '));
+      }catch{show('Could not verify JSA sync');}
+      finally{running=false;}
+    }
+    void refresh();
+    const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh();});
+    return () => { active = false;sub.remove(); };
+  }, [owner, revision,attempt]));
   const periods = local.owner === owner ? local.periods : [];
   const cloudPeriodId = owner && !home.state?.offline && home.state?.shiftState === 'none'
     && home.state.action === 'resume' ? home.state.jsaPeriodId : undefined;
@@ -77,7 +102,9 @@ export default function OffShiftJsaCard() {
       setBusy(false);
     }
   }
-  if (!periodId && !waiting && !locallyEnded && !cloudEndedLocally) return null;
+  const status=delivery.owner===owner?delivery.text:'';
+  const sending=status==='Syncing saved JSA updates';
+  if (!periodId && !waiting && !locallyEnded && !cloudEndedLocally && !status) return null;
   return (
     <View style={{ padding: 12, gap: 8 }}>
       {periodId ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -95,6 +122,12 @@ export default function OffShiftJsaCard() {
       </View> : null}
       {locallyEnded || cloudEndedLocally ? <Text>{t('Ended on this phone · Pending sync')}</Text>
         : waiting ? <Text>{t('Earlier offline JSA · Pending sync')}</Text> : null}
+      {!!status&&<View>
+        <Text accessibilityLiveRegion="polite">{t(status)}</Text>
+        {!sending&&<TouchableOpacity accessibilityRole="button" style={{paddingVertical:14}} onPress={()=>retry(n=>n+1)}>
+          <Text style={{fontWeight:'700'}}>{t('Retry JSA sync')}</Text>
+        </TouchableOpacity>}
+      </View>}
       {cloudEndedLocally && cloudCloseError === cloudPeriodId ? (
         <TouchableOpacity accessibilityRole="button" onPress={() => setRevision(value => value + 1)}>
           <Text>{t('Retry JSA close sync')}</Text>

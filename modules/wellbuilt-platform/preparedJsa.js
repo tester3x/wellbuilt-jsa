@@ -102,23 +102,35 @@ exports.createPreparedJsaRuntime=function({store,owner,call,mint,hash,now=Date.n
   if(!event||!grant||event.jobRef!==jobRef||event.grantId!==grant.id)return null;
   return {event,grant};
  }
- async function commitEvent(id){
-  const o=await current(),saved=await eventById(id,o);if(!saved)throw failure('The saved JSA update is missing.');
+ async function commitEvent(id,expected){
+  const o=await current();if(expected)await check(expected);const saved=await eventById(id,o);if(!saved)throw failure('The saved JSA update is missing.');
   // Stored routing fields are not part of the immutable wire event.
   const {companyId,driverId,...e}=saved,eventHash=await hash(e),prior=await read('receipt/'+id,o);
   if(prior){if(prior.eventHash!==eventHash)throw failure('Saved JSA confirmation does not match.');return prior;}
-  const r=await call({version:1,operation:'commit',event:e});await check(o);
+  await check(o);const r=await call({version:1,operation:'commit',event:e});await check(o);
   if(r?.version!==1||r.state!=='confirmed'||r.eventId!==id||r.eventHash!==eventHash||typeof r.recordId!=='string')throw failure('JSA delivery has not been confirmed. It remains saved on this phone.');
   await write('receipt/'+id,r,o);return r;
  }
  let draining=null;
- async function drain(){
-  if(draining)return draining;
+ async function drain(missing){
+  if(draining){if(!missing)return draining;await draining;}
+  const only=missing?new Set(missing):null;
   draining=(async()=>{const o=await current(),events=await rows('event',o);const outcomes=[];
    // Full reads precede dependent acknowledgments across jobs. A refusal retains
    // that event and cannot turn into a successful local receipt.
    events.sort((a,b)=>(a.kind==='read'?0:1)-(b.kind==='read'?0:1)||a.occurredAtMs-b.occurredAtMs||a.id.localeCompare(b.id));
-   for(const e of events){try{await commitEvent(e.id);outcomes.push({id:e.id,confirmed:true});}catch(error){outcomes.push({id:e.id,confirmed:false,code:error?.code||'unconfirmed'});}}
+   for(const e of events){
+    if(only&&!only.has(e.id))continue;
+    await check(o);
+    try{
+     await commitEvent(e.id,o);
+     outcomes.push({id:e.id,confirmed:true});
+    }catch(error){
+     outcomes.push({id:e.id,confirmed:false,code:error?.details?.reason||error?.code||'unconfirmed',
+       at:e.occurredAtMs,jobRef:e.jobRef,kind:e.kind});
+    }
+   }
+   await check(o);
    return outcomes;
   })().finally(()=>{draining=null;});return draining;
  }

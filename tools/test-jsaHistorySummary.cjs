@@ -26,3 +26,5 @@ const sparse = summary({}); assert.equal(sparse.date, ''); assert.equal(sparse.l
 console.log('PASS saved JSA cards: every known location/activity, additions, covered jobs, local search, date-first sparse legacy reports, honest shift/status labels, cross-day end time and immutable signed input.');
 
 const linked={locations:[],historyContext:{coveredJobs:[{wellName:'Thor 1',dropOff:'Hydro Clear',jobType:'pw'},{wellName:'Gabriel 1',dropOff:'Hydro Clear',jobType:'sw'}]}};const frozen=JSON.stringify(linked);assert.equal(summary(linked).locations.join('|'),'Thor 1|Hydro Clear|Gabriel 1');assert.equal(JSON.stringify(linked),frozen);
+const repeated={coveredJobs:[{wellName:'A',jobType:'pw',dropOff:'Hydro Clear'},{wellName:'B',jobType:'pw',dropOff:'  HYDRO  CLEAR '},{dropOff:'SWD Only',jobType:'sw'}]};
+assert.deepEqual(Array.from(summary(repeated).locations),['A','Hydro Clear','B','SWD Only']);
