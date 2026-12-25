@@ -34,6 +34,7 @@ export type PreparedReadFlow = {
   params: Record<string, string>; assessment: any; savedDraft?: any;
   resolve(input?: unknown): ReturnType<typeof resolvePreparedRead>;
   navigate(href: { pathname: string; params?: Record<string, any> }): void;
+  retryEntry(): void;
   back(): void;
   submit(snapshot: Record<string, unknown>): Promise<string>;
 };

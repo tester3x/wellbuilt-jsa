@@ -1,3 +1,4 @@
+import { ticketsAssessmentId } from '../services/ticketsAssessmentLink';
 import {canBrowseJsaHome} from '../services/jsaHomePresentation';
 import BrandedAlertHost from '../components/BrandedAlertHost';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native';
@@ -80,6 +81,7 @@ function NavigationStack() {
       <Stack.Screen name="logout" options={{ headerShown: false }} />
       <Stack.Screen name="start" options={{ headerShown: false }} />
       <Stack.Screen name="sso-callback" options={{ headerShown: false }} />
+      <Stack.Screen name="offline-job" options={{ title: t('Job Safety Analysis') }} />
       <Stack.Screen name="app-open" options={{ headerShown: false }} />
       <Stack.Screen name="acknowledge" options={{ headerTitleAlign: 'center', headerTitleStyle: { fontWeight: '800', color: '#FFFFFF' } }} />
       <Stack.Screen name="governed-status" options={{ headerShown: false }} />
@@ -114,6 +116,30 @@ function AppContent() {
   const preparedEntryPath = pathname === '/offline-job' || pathname === '/app-open';
   const screenParams=useGlobalSearchParams();
   const screenParamsJson=JSON.stringify(screenParams);
+  // Catch Android's new intent even when the home screen is already mounted
+  // or the shared account is still restoring. Live links outrank the boot URL.
+  const liveDelivery = useRef(0);
+  const [assessment, setAssessment] = useState<{id:string; generation:number} | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    const deliver = (url:string | null, generation:number) => {
+      if (!mounted || liveDelivery.current !== generation) return;
+      const id = ticketsAssessmentId(url);
+      setAssessment(id ? {id, generation} : null);
+    };
+    const subscription = Linking.addEventListener('url', ({url}) => deliver(url, ++liveDelivery.current));
+    void Linking.getInitialURL().then(url => deliver(url, 0)).catch(() => {});
+    return () => { mounted = false; subscription.remove(); };
+  }, []);
+  useEffect(() => {
+    if (!platformAccountReady || !assessment || assessment.generation !== liveDelivery.current) return;
+    setAssessment(null);
+    // Don't reset a request already on PPE or sign-off. The route verifies
+    // the current account, period, and job before showing any assessment.
+    if (pathname === '/offline-job' && screenParams.requestId === assessment.id) return;
+    router.replace({pathname:'/offline-job', params:{requestId:assessment.id}} as any);
+  }, [assessment, platformAccountReady, pathname, screenParams.requestId, router]);
+
   const [preparedRequestReady,setPreparedRequestReady]=useState(false);
   useEffect(()=>{let live=true;setPreparedRequestReady(false);
     if(platformAccountReady&&pathname==='/offline-job'&&typeof screenParams.requestId==='string')void import('../services/preparedShiftJsa').then(async m=>{const request=await m.preparedShiftJsa.readRequest(screenParams.requestId);if(live)setPreparedRequestReady(!!request);}).catch(()=>{});
@@ -417,6 +443,7 @@ function AppContent() {
     if(!platformAccountReady)return;
     if(preparedEntryPath)return;
     let cancelled = false;
+    const generation = liveDelivery.current;
     (async () => {
       try {
         const { mintAttempt } = await import('../services/sso/jsaRuntime');
@@ -459,7 +486,7 @@ function AppContent() {
         if (decision.action === 'resume_session') {
           const { lastJsaScreen } = await import('../services/jsaScreenResume');
           const href = await lastJsaScreen();
-          if (!cancelled) {
+          if (!cancelled && generation === liveDelivery.current) {
             setSsoInProgress(false);
             router.replace((href || '/(tabs)') as any);
           }
@@ -674,6 +701,7 @@ function AppContent() {
 
     // Cold start: check initial URL for SSO login or logout
     Linking.getInitialURL().then(async (url) => {
+      if (liveDelivery.current) return;
       if (!url) {
         await AsyncStorage.setItem('@jsa/installationSeen', '1').catch(() => {});
         setSsoInProgress(false);
@@ -759,7 +787,9 @@ function AppContent() {
         const { loadUsableGovernedSession } = await import('../services/sso/jsaGovernedAuthLive');
         if (await loadUsableGovernedSession()) {
           const { lastJsaScreen } = await import('../services/jsaScreenResume');
-          router.replace(((await lastJsaScreen()) || '/(tabs)') as any);
+          const previous = await lastJsaScreen();
+          if (liveDelivery.current) return;
+          router.replace((previous || '/(tabs)') as any);
           setSsoInProgress(false);
           return;
         }

@@ -65,6 +65,7 @@ function PreparedJob({id}:{id:string}){
  const flow=useMemo<PreparedReadFlow|null>(()=>verified?{
   params,assessment:verified.assessment,savedDraft,
   resolve:()=>resolvePreparedRead(id),
+  retryEntry:()=>{setVerified(null);setError('Could not verify this job’s JSA. Retry to reopen the assessment.');},
   navigate:href=>{if(!['/ppe','/signoff'].includes(href.pathname))throw Error('Invalid prepared JSA stage');
    setParams(p=>({...p,...Object.fromEntries(Object.entries(href.params||{}).filter(([,v])=>typeof v==='string')),
     assessmentSteps:JSON.stringify(verified.assessment.steps),assessmentBundle:JSON.stringify(verified.assessment)}));

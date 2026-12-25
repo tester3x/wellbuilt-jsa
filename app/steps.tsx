@@ -131,6 +131,7 @@ export default function StepsScreen() {
         if (!cancelled) {
           setGuardReason('unresolved');
           setStepsGuard('denied');
+          if (preparedRead) { preparedRead.retryEntry(); return; }
           router.replace('/(tabs)' as any);
         }
       }
