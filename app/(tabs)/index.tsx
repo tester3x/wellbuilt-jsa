@@ -2092,24 +2092,7 @@ export default function JsaHomeScreen() {
     }
     if (nextDest === 'fail') return;
 
-    let jsaSessionId = Date.now().toString();
-    if (jobHandoff.source === 'nav_params' && !isSsoMode) {
-      if (draftStartInFlight.current) return;
-      draftStartInFlight.current = true;
-      try {
-        const { createStandaloneDraftReference } = await import('../../services/jsaDraftReference');
-        jsaSessionId = (await createStandaloneDraftReference()).sessionId;
-      } catch {
-        Alert.alert(t('Error'), t('Could not prepare the JSA draft. Please try again.'));
-        return;
-      } finally {
-        draftStartInFlight.current = false;
-      }
-    }
-
-    router.push({
-      pathname: "/steps",
-      params: {
+    const formParams = {
         driverName,
         truckNumber,
         jobActivityName: jobHandoff.jobActivityName,
@@ -2121,9 +2104,24 @@ export default function JsaHomeScreen() {
         location: addedLocations[0] || locationInput.trim(),
         locations: JSON.stringify(addedLocations),
         date,
-        jsaSessionId,
-      },
-    });
+    };
+    let jsaSessionId = Date.now().toString();
+    if (jobHandoff.source === 'nav_params' && !isSsoMode) {
+      if (draftStartInFlight.current) return;
+      draftStartInFlight.current = true;
+      try {
+        const { createStandaloneDraftReference, rememberStandalone } = await import('../../services/jsaDraftReference');
+        jsaSessionId = (await createStandaloneDraftReference()).sessionId;
+        if (home.state) await rememberStandalone({...formParams,jsaSessionId},home.state);
+      } catch {
+        Alert.alert(t('Error'), t('Could not prepare the JSA draft. Please try again.'));
+        return;
+      } finally {
+        draftStartInFlight.current = false;
+      }
+    }
+
+    router.push({ pathname: '/steps', params: { ...formParams, jsaSessionId } });
   };
 
   const handleNewJsa = async () => {

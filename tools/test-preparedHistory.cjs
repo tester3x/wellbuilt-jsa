@@ -83,3 +83,29 @@ test('retry only missing off-shift evidence, retain refused event and clear only
  assert.equal(attempts,2);
  assert.equal((await f.runtime.readEvent(event.id)).snapshot.signature.data,'iVBORw0KGgo=');
 });
+
+test('home action follows current request, signature and closure without mutating the journal',async()=>{
+ const f=fixture(),state={...f.owner,shiftId:f.g.shiftId,jsaPeriodId:'period'};
+ await f.runtime.preload();
+ assert.equal(await f.runtime.homeAction(state),null);
+ const id=await f.runtime.request({jobRef:'job',operator:'Operator'});
+ const before=[...f.disk];
+ assert.deepEqual(await f.runtime.homeAction(state),{kind:'ticket',id});
+ assert.deepEqual([...f.disk],before);
+ for(const wrong of [{driverId:'other'},{shiftId:null},{jsaPeriodId:'other'}])
+  assert.equal(await f.runtime.homeAction({...state,...wrong}),null);
+ const event=await f.runtime.record('job','Operator','read',{assessmentHash:'hash',snapshot:{printedName:'Driver',stepsAcknowledged:true,stepAcks:{s:true},prepared:{p:true},signature:{mimeType:'image/png',data:'iVBORw0KGgo='},formDate:'2026-11-01'}});
+ assert.deepEqual(await f.runtime.homeAction(state),{kind:'local',id:event.id});
+ await f.runtime.endShift(f.g.shiftId);
+ assert.deepEqual(await f.runtime.homeAction(state),{kind:'new'});
+});
+test('off-shift Resume expires with the protected request',async()=>{
+ const f=fixture(),state={...f.owner,shiftId:null};
+ const grant={...f.g,shiftId:null,accountGrantId:f.owner.grantId};
+ f.disk.set('bundle/'+grant.id,JSON.stringify(grant));
+ f.disk.set('head/1_'+grant.id,JSON.stringify(grant));
+ const id=await f.runtime.request({jobRef:'job',operator:'Operator'});
+ assert.deepEqual(await f.runtime.homeAction(state),{kind:'ticket',id});
+ f.setNow(2000);
+ assert.equal(await f.runtime.homeAction(state),null);
+});

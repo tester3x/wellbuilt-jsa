@@ -3,7 +3,10 @@ import React,{createContext,useCallback,useContext,useEffect,useRef,useState} fr
 import {AppState} from 'react-native';
 import {useAuth} from './AuthContext';
 import {loadJsaHome,readCachedJsaHome,type JsaHomeState} from '../../services/jsaHome';
-type Value={ordinaryEntryVerified:boolean;state:JsaHomeState|null;checking:boolean;error:string;refresh(force?:boolean):Promise<void>};
+import {choosePrimary,type JsaPrimary} from '../../services/jsaHomePresentation';
+import {preparedShiftJsa} from '../../services/preparedShiftJsa';
+import {unfinishedStandalone} from '../../services/jsaDraftReference';
+type Value={primary:JsaPrimary|null;ordinaryEntryVerified:boolean;state:JsaHomeState|null;checking:boolean;error:string;refresh(force?:boolean):Promise<void>};
 const Context=createContext<Value|null>(null);
 export function JsaHomeProvider({children,ordinaryEntryVerified=false}:{children:React.ReactNode;ordinaryEntryVerified?:boolean}){
  const {session}=useAuth(),key=session?`${session.uid}:${session.generation}:${session.companyId}:${session.driverId}`:'';
@@ -22,6 +25,22 @@ export function JsaHomeProvider({children,ordinaryEntryVerified=false}:{children
  },[key]);
  useEffect(()=>{void refresh();const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh(true);});const reconnect=subscribeJsaViewReconnect(()=>void refresh(true));return()=>{reconnect();sub.remove();++sequence.current;flight.current=null;last.current={key:'',at:0};};},[refresh]);
  const current=value.key===key?value:{state:null,checking:true,error:''};
- return <Context.Provider value={{ordinaryEntryVerified,state:current.state,checking:current.checking,error:current.error,refresh}}>{children}</Context.Provider>;
+ const [selection,setSelection]=useState<{state:JsaHomeState;primary:JsaPrimary|null}|null>(null);
+ useEffect(()=>{
+  const state=current.state;
+  if(!state)return;
+  let active=true;
+  Promise.all([preparedShiftJsa.homeAction(state),unfinishedStandalone(state)])
+   .then(async ([local,draft])=>{
+    const allowed=draft&&local?.kind!=='ticket'&&await (await import('../../services/standaloneJsa')).standaloneAccess();
+    if(active)setSelection({state,primary:choosePrimary(state,local,allowed?draft:null)});
+   }).catch(()=>{if(active)setSelection({state,primary:null});});
+  return ()=>{active=false;};
+ },[current.state]);
+ const ready=selection?.state===current.state;
+ const primary=ready?selection?.primary??null:null;
+ const checking=current.checking||!!current.state&&!ready;
+ const error=current.error||(ready&&!primary?'Could not verify JSA status.':'');
+ return <Context.Provider value={{ordinaryEntryVerified,state:current.state,primary,checking,error,refresh}}>{children}</Context.Provider>;
 }
 export function useJsaHome(){const context=useContext(Context);if(!context)throw Error('JSA home provider missing');return context;}

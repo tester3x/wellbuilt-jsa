@@ -16,7 +16,7 @@ export function BottomBar({ state, navigation }: BottomTabBarProps) {
   const { accent } = useTheme();
   const router = useRouter();
   const home=useJsaHome();
-  useFocusEffect(useCallback(()=>{void home.refresh();},[home.refresh]));
+  useFocusEffect(useCallback(()=>{void home.refresh(true);},[home.refresh]));
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
@@ -28,21 +28,27 @@ export function BottomBar({ state, navigation }: BottomTabBarProps) {
   const indexRoute = state.routes.find(route => route.name === 'index')!;
   const historySelected = state.routes[state.index].key === historyRoute.key;
   const indexSelected = state.routes[state.index].key === indexRoute.key;
-  const resume=home.state?.action==='resume';
-  const primaryLabel = resume?'Resume JSA':'New JSA';
-  const disabled=home.checking||!home.state;
+  const action=home.primary;
+  const resume=action?.kind==='ticket'||action?.kind==='draft';
+  const disabled=home.checking;
+  const primaryLabel=disabled?'Checking…':!action?'Retry':resume?'Resume JSA':action.kind==='new'?'New JSA':'View Current JSA';
+  const icon=resume?'play-circle-outline':!action?'refresh-outline':action.kind==='new'?'add-circle-outline':'document-text-outline';
   const primaryColor = indexSelected ? accent : colors.textMuted;
   return <BottomActionBar>
     <BackToTickets />
     <Pressable accessibilityRole="button" accessibilityLabel={t(primaryLabel)}
       disabled={disabled} accessibilityState={{disabled}}
-      style={{ width: 88, maxWidth: '100%', height: 52, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: '100%', maxWidth: 160, height: 52, alignItems: 'center', justifyContent: 'center' }}
       onPress={() => {
-        if(resume)router.push('/current-jsa' as any);
+        if(!action)void home.refresh(true);
+        else if(action.kind==='ticket')router.push({pathname:'/offline-job',params:{requestId:action.id}} as any);
+        else if(action.kind==='draft')router.push({pathname:'/steps',params:action.params} as any);
+        else if(action.kind==='local')router.push({pathname:'/jsa-record',params:{id:action.id}} as any);
+        else if(action.kind==='current')router.push('/current-jsa' as any);
         else router.navigate({ pathname: '/(tabs)', params: { newStandalone: String(Date.now()) } } as any);
       }}>
-      {home.checking?<ActivityIndicator color={primaryColor}/>:<Ionicons size={26} name={resume?'play-circle-outline':'add-circle-outline'} color={primaryColor}/>}
-      <Text numberOfLines={1} style={{ color: primaryColor, fontSize: 12, lineHeight: 16, fontWeight: '600' }}>{t(primaryLabel)}</Text>
+      {home.checking?<ActivityIndicator color={primaryColor}/>:<Ionicons size={26} name={icon} color={primaryColor}/>}
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={{ color: primaryColor, fontSize: 12, lineHeight: 16, fontWeight: '600' }}>{t(primaryLabel)}</Text>
     </Pressable>
     <MoreMenu placement="bottom" />
   </BottomActionBar>;

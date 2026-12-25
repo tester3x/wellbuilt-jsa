@@ -136,6 +136,33 @@ exports.createPreparedJsaRuntime=function({store,owner,call,mint,hash,now=Date.n
  }
  async function endShift(shiftId){const o=await current(),all=await rows('bundle',o);await periods.confirmEnd(o,shiftId);for(const g of all.filter(g=>g.shiftId===shiftId))if(!await read('ended/'+g.binding.jsaPeriodId,o))await write('ended/'+g.binding.jsaPeriodId,{shiftId,at:now()},o);}
  return {preload,bundle,inspect,record,proof,commitEvent,drain,endShift,confirmShift,
+  // Read the latest handoff only. Older requests may have been superseded.
+  async homeAction(state){
+   try{
+    const o=await current();
+    if(!scope(o,state))return null;
+    if(state.jsaPeriodId&&await read('ended/'+state.jsaPeriodId,o))return {kind:'new'};
+    const {g,o:verified}=await bundle();
+    const period=g.binding.jsaPeriodId;
+    if(!same(o,verified)||state.shiftId!==g.shiftId||state.jsaPeriodId&&state.jsaPeriodId!==period)return null;
+    const [request]=(await rows('request',o)).sort((a,b)=>b.at-a.at);
+    const [signed]=(await rows('event',o,period)).filter(e=>e.kind==='read'&&e.snapshot?.signature?.data)
+     .sort((a,b)=>b.occurredAtMs-a.occurredAtMs);
+    if(request&&(!signed||request.at>signed.occurredAtMs)){
+     const r=await this.readRequest(request.id);
+     if(r&&r.grant.binding.jsaPeriodId===period){
+      const status=await inspect(r.job.jobRef,r.job.operator);
+      await check(o);
+      if(status.grant.binding.jsaPeriodId===period&&status.decision==='read')return {kind:'ticket',id:r.id};
+     }
+    }
+    if(signed&&(state.offline||!await read('receipt/'+signed.id,o)))return {kind:'local',id:signed.id};
+    return null;
+   }catch(error){
+    if(error.code==='jsa/offline-not-ready')return null;
+    throw error;
+   }
+  },
   async localOffShiftStatus(){return periods.offShiftStatus(await current());},
   async endLocalOffShift(periodId){await periods.endLocal(await current(),periodId);},
   // Historical display only. A previous owner's grant or an ended period is

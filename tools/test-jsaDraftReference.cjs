@@ -11,6 +11,7 @@ let nextId = 0;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const mocks = {
   '@react-native-async-storage/async-storage': {
+    removeItem: async key => storage.delete(key),
     getItem: async key => storage.get(key) ?? null,
     setItem: async (key, value) => { storage.set(key, value); },
   },
@@ -54,6 +55,16 @@ async function main() {
     assert.match(next.number, /^JSA-20261215-003001-/);
     assert.deepEqual(await reopened.readStandaloneDraftReference(draft.sessionId), draft);
 
+    const state={...owner,shiftId:null,active:null};
+    const params={jsaSessionId:next.sessionId,wellName:'Well'};
+    await reopened.rememberStandalone({...params,requestId:'ignore'},state);
+    assert.deepEqual(await reopened.unfinishedStandalone(state),params);
+    assert.equal(await reopened.unfinishedStandalone({...state,shiftId:'next'}),null);
+    assert.equal(await reopened.unfinishedStandalone({...state,driverId:'other'}),null);
+    await reopened.finishStandalone(draft.sessionId);
+    assert.deepEqual(await reopened.unfinishedStandalone(state),params);
+    await reopened.finishStandalone(next.sessionId);
+    assert.equal(await reopened.unfinishedStandalone(state),null);
     launch = { requestId: 'required-job' };
     assert.equal(await reopened.readStandaloneDraftReference(draft.sessionId), null);
     await assert.rejects(reopened.createStandaloneDraftReference(), /owner unavailable/);

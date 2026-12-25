@@ -68,3 +68,45 @@ export async function readStandaloneDraftReference(sessionId: string): Promise<D
   await assertSameOwner(owner);
   return draft;
 }
+
+type HomeScope = Pick<import('./jsaHome').JsaHomeState,'companyId'|'driverId'|'shiftId'|'jsaPeriodId'|'active'>;
+const chicagoDay = new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',dateStyle:'short'});
+const fields = ['driverName','truckNumber','jobActivityName','operator','pusher','wellName','wells','otherInfo','location','locations','date','jsaSessionId'];
+function formParams(input: Record<string,unknown>) {
+  return Object.fromEntries(fields.filter(k=>typeof input[k]==='string').map(k=>[k,input[k] as string]));
+}
+function scopeKey(s:HomeScope) {
+  return JSON.stringify([s.companyId,s.driverId,s.shiftId,s.jsaPeriodId,s.active?.id]);
+}
+
+export async function rememberStandalone(params: Record<string,unknown>, state: HomeScope) {
+  const owner = await standaloneOwner();
+  if (!owner || owner.companyId!==state.companyId || owner.driverId!==state.driverId ||
+      !await readStandaloneDraftReference(String(params.jsaSessionId))) throw Error('JSA draft unavailable');
+  await assertSameOwner(owner);
+  await AsyncStorage.setItem(draftKey(owner,'latest'),JSON.stringify({scope:scopeKey(state),params:formParams(params)}));
+  await assertSameOwner(owner);
+}
+
+export async function unfinishedStandalone(state: HomeScope) {
+  const owner = await standaloneOwner();
+  if (!owner || owner.companyId!==state.companyId || owner.driverId!==state.driverId) return null;
+  const raw = await AsyncStorage.getItem(draftKey(owner,'latest'));
+  if (!raw) return null;
+  const saved = JSON.parse(raw);
+  if (saved?.scope!==scopeKey(state) || !saved.params) return null;
+  const params = formParams(saved.params);
+  const draft = await readStandaloneDraftReference(params.jsaSessionId);
+  if (!draft || draft.recordId===state.active?.id ||
+      (!state.shiftId && !state.jsaPeriodId && chicagoDay.format(draft.createdAtMs)!==chicagoDay.format(Date.now()))) return null;
+  await assertSameOwner(owner);
+  return params;
+}
+
+export async function finishStandalone(sessionId:string) {
+  const owner = await standaloneOwner();
+  if (!owner || !sessionPattern.test(sessionId)) return;
+  const key=draftKey(owner,'latest');
+  const raw=await AsyncStorage.getItem(key);
+  if (raw && JSON.parse(raw)?.params?.jsaSessionId===sessionId) await AsyncStorage.removeItem(key);
+}

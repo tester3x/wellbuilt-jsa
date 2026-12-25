@@ -91,6 +91,7 @@ export default function OffShiftJsaCard() {
     try {
       if (localOpen?.id === periodId) {
         await preparedShiftJsa.endLocalOffShift(periodId);
+        await home.refresh(true);
         setRevision(value => value + 1);
       } else {
         await finishCloudClose(owner, periodId);

@@ -15,3 +15,13 @@ assert.match(message({checking:false,error:'',state:{action:'new',shiftState:'no
 assert.match(message({checking:false,error:'failed',state:{action:'resume',shiftState:'none'}}),/Could not verify/);
 const card=fs.readFileSync('components/OffShiftJsaCard.tsx','utf8');assert.match(card,/useJsaHome/);assert.doesNotMatch(card,/operation: 'read'/);assert.match(card,/home\.refresh\(true\)/);
 console.log('Home message, primary action and End JSA use one authoritative on/off-shift state.');
+
+const {choosePrimary}=m.exports, empty={action:'new',shiftState:'none'}, signed={...empty,action:'resume'};
+assert.equal(choosePrimary(empty,null,null).kind,'new');
+assert.equal(choosePrimary(signed,null,null).kind,'current');
+assert.equal(choosePrimary(empty,{kind:'local',id:'event'},null).kind,'local');
+assert.equal(choosePrimary(empty,null,{jsaSessionId:'session'}).kind,'draft');
+const pending=choosePrimary(empty,{kind:'ticket',id:'request'},null);
+assert.match(message({state:empty,primary:pending}),/Resume JSA/);
+assert.match(message({state:signed,primary:choosePrimary(signed,null,null)}),/View Current JSA/);
+assert.match(message({state:signed,primary:{kind:'new'}}),/New JSA/);

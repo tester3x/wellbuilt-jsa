@@ -648,6 +648,8 @@ export default function SignoffScreen() {
       }
 
       localSaveCommitted = true;
+      if (independent) await import('../services/jsaDraftReference')
+        .then(m=>m.finishStandalone(String(params.jsaSessionId))).catch(()=>{});
 
       // Mark this JSA as dismissed from the home-screen active tabs.
       // Submitted JSAs live in Saved JSAs; they shouldn't auto-rehydrate as tabs.
