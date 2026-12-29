@@ -1878,6 +1878,15 @@ export default function JsaHomeScreen() {
           AsyncStorage.getItem('@jsa/ssoTruck'),
         ]);
 
+        if (await import('../../services/sso/jsaRuntime').then(m=>m.loadGovernedSession())) {
+          const shared=await import('../../services/driverSettings');
+          const vehicle=await shared.shiftVehicle();
+          if(vehicle)setTruckNumber(vehicle.truckNumber);
+          const profile=await shared.settings.refresh();
+          if(!vehicle)setTruckNumber(profile?.truckNumber || '');
+          if(profile?.legalName)setDriverName(profile.legalName);
+          return;
+        }
         // Truck # hydration — filter pollution at EVERY source. If any source
         // reports truck == login display/legal name, treat it as corrupt and
         // clear from storage. Sources in priority order:
@@ -1945,6 +1954,7 @@ export default function JsaHomeScreen() {
   }, [driverName]);
 
   useEffect(() => {
+    if(hasGovernedIdentity || !session)return;
     AsyncStorage.setItem(STORAGE_KEYS.truckNumber, truckNumber).catch((error) =>
       console.warn("Failed to save truck number", error)
     );

@@ -67,8 +67,7 @@ export async function updateCanonicalGovernedProfile(profile: Record<string, unk
   const auth = getGovernedAuth();
   const session = await loadGovernedSession();
   if (!session || auth.currentUser?.uid !== session.uid) throw new Error('governed_auth_required');
-  const callable = httpsCallable(getFunctions(getApp()), 'updateDriverProfile', { timeout: 15_000 });
-  try { await callable({ profile }); } finally { profileRevision++; }
+  try { await import('../driverSettings').then(m=>m.settings.save(profile)); } finally { profileRevision++; }
 }
 
 export async function clearCanonicalIdentityState(): Promise<void> {

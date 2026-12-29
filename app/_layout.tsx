@@ -954,6 +954,7 @@ function AppContent() {
 }
 
 function JsaRootContent() {
+  useEffect(()=>require('../services/driverSettings').settings.observe(),[]);
   useEffect(()=>{let off:(()=>void)|undefined;let active=true;void import('../services/standaloneJsa').then(m=>{if(active)off=m.installStandaloneDelivery();});return()=>{active=false;off?.();};},[]);
   useEffect(()=>{let off:(()=>void)|undefined;let active=true;void import('../services/sso/jsaArtifactLive').then(m=>{if(active)off=m.installJsaArtifactDelivery();});return()=>{active=false;off?.();};},[]);
   return (

@@ -8,6 +8,7 @@ import type { LocationActivityRow } from "./locationActivity";
 type Props = {
   driverName: string;
   truckNumber: string;
+  trailerNumber?: string;
   /**
    * Pre-resolved rows. Each row is guaranteed to have `name` and
    * `resolvedActivity` populated by the caller via `buildLocationActivityRows`.
@@ -33,12 +34,12 @@ type Props = {
  *   4. Value row(s): location left, activity right
  *   5. Date
  */
-export function JsaSummaryCard({ driverName, truckNumber, rows, date, jsaNumber, signedAt,onAddLocation,compact=false }: Props) {
+export function JsaSummaryCard({ driverName, truckNumber, trailerNumber, rows, date, jsaNumber, signedAt,onAddLocation,compact=false }: Props) {
   const { t } = useLanguage();
 
   if (compact) return (
     <View style={[styles.card, { padding: 10 }]}>
-      <Text style={styles.compactIdentity}>{driverName || "-"} · {t("Truck #")} {truckNumber || "-"} · {date || "-"}</Text>
+      <Text style={styles.compactIdentity}>{driverName || "-"} · {t("Truck #")} {truckNumber || "-"}{trailerNumber ? " · "+t("Trailer #")+" "+trailerNumber : ""} · {date || "-"}</Text>
       <View style={styles.pairRow}>
         <View style={styles.pairLeft}><Text style={styles.pairLabel}>{t("Location")}</Text></View>
         <View style={styles.pairRight}><Text style={styles.pairLabel}>{t("Activity")}</Text></View>
@@ -55,6 +56,7 @@ export function JsaSummaryCard({ driverName, truckNumber, rows, date, jsaNumber,
       <Row label={t("Driver Name")} value={driverName || "-"} />
       <View style={styles.separator} />
       <Row label={t("Truck #")} value={truckNumber || "-"} />
+      {!!trailerNumber && <Row label={t("Trailer #")} value={trailerNumber} />}
       <View style={styles.separator} />
       <View style={styles.locationActivitySection}>
         {onAddLocation&&<TouchableOpacity accessibilityLabel={t('Add location / activity')} onPress={onAddLocation} style={{alignSelf:'flex-end',padding:8}}><Text style={{fontWeight:'700',color:'#99710c'}}>＋ {t('Add location / activity')}</Text></TouchableOpacity>}

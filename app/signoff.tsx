@@ -340,7 +340,7 @@ export default function SignoffScreen() {
         const returnUrl=await preparedRead.submit({prepared,locationAcks:{},locations:[],stepsAcknowledged:true,stepAcks,
           ppeSelected:ppeObj,ppeOtherItems,notes:notes.trim(),pusher:params.pusher||'',otherInfo:params.otherInfo||'',
           printedName:governedPrintedName.trim(),signature:{mimeType:'image/png',data:signatureImage!.replace(/^data:image\/png;base64,/, '')},
-          truckNumber:params.truckNumber||'',formDate:params.date||''});
+          truckNumber:params.truckNumber||'',trailerNumber:preparedRead.params.trailerNumber||'',formDate:params.date||''});
         setCompleteCloudPending(true);setCompleteOrigin('wbt');setCompleteReturnScheme(returnUrl);setShowCompleteModal(true);return;
       }
 
@@ -1108,6 +1108,7 @@ export default function SignoffScreen() {
           {/* Summary */}
           <JsaSummaryCard compact
             driverName={(params.driverName as string) || ''}
+            trailerNumber={preparedRead?.params.trailerNumber}
             truckNumber={(params.truckNumber as string) || ''}
             rows={summaryRows}
             date={(params.date as string) || ''}

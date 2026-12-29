@@ -414,6 +414,7 @@ const locationsList = useMemo(() => {
               never has to do fallback lookups. */}
           <JsaSummaryCard
             driverName={driverName}
+            trailerNumber={preparedRead?.params.trailerNumber}
             truckNumber={truckNumber}
             rows={buildLocationActivityRows(
               wellsList,

@@ -336,6 +336,7 @@ export default function PpeScreen() {
           <JsaSummaryCard
             compact
             driverName={driverName}
+            trailerNumber={preparedRead?.params.trailerNumber}
             truckNumber={truckNumber}
             rows={summaryRows}
             date={date}

@@ -64,6 +64,14 @@ class WellbuiltPlatformModule:Module(){
  }
  override fun definition()=ModuleDefinition {
   Name("WellbuiltPlatform")
+  AsyncFunction("readShiftUnits") { ->
+   val c=context()
+   val pkg="com.wellbuilt.suite"
+   if(c.packageName==pkg) c.getSharedPreferences("suite_shift_units",Context.MODE_PRIVATE).getString("current",null)
+   else if(AccountTrust.trusted(c,pkg)) c.contentResolver.call(Uri.parse("content://"+pkg+".wbplatform"),"shiftUnits",null,null)?.getString("value")
+   else null
+  }
+
   Events("connectionChanged","accountChanged")
   OnCreate {
    val m=context().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

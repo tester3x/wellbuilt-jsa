@@ -32,6 +32,8 @@ export default function SettingsScreen() {
 
   // Profile fields
   const [legalName, setLegalName] = useState(session?.legalName || session?.displayName || "");
+  const [thisShift,setThisShift]=useState<{truckNumber:string;trailerNumber:string}|null>(null);
+  const defaults=React.useRef({truckNumber:"",trailerNumber:""});
   const [truckNumber, setTruckNumber] = useState("");
   const [trailerNumber, setTrailerNumber] = useState("");
   const [signatureImage, setSignatureImage] = useState<string | null>(null);
@@ -71,7 +73,10 @@ export default function SettingsScreen() {
         }
 
         // Load signature from Firebase profile
-        const profile = await fetchDriverProfile();
+        const shared = governed ? await import('../services/driverSettings') : null;
+        setThisShift(await shared?.shiftVehicle() ?? null);
+        const profile = await shared?.settings.refresh() ?? await fetchDriverProfile();
+        defaults.current={truckNumber:profile?.truckNumber||'',trailerNumber:profile?.trailerNumber||''};
         if (profile?.signature) setSignatureImage(profile.signature);
         if (profile?.truckNumber) setTruckNumber(profile.truckNumber);
         if (profile?.trailerNumber) setTrailerNumber(profile.trailerNumber);
@@ -100,7 +105,9 @@ export default function SettingsScreen() {
     try {
       if (governedProfile) {
         const { updateCanonicalGovernedProfile } = await import('../services/sso/jsaCanonicalProfile');
-        await updateCanonicalGovernedProfile({ truckNumber, trailerNumber });
+        const changes={...(defaults.current.truckNumber!==truckNumber?{truckNumber}:{}),...(defaults.current.trailerNumber!==trailerNumber?{trailerNumber}:{})};
+        if(Object.keys(changes).length)await updateCanonicalGovernedProfile(changes);
+        defaults.current={truckNumber,trailerNumber};
       } else {
         await Promise.all([
           AsyncStorage.setItem("@jsa/truckNumber", truckNumber),
@@ -223,6 +230,7 @@ export default function SettingsScreen() {
           </>}
 
           <View style={styles.field}>
+            {thisShift && <Text style={styles.profileValue}>This shift · Truck {thisShift.truckNumber||"—"} · Trailer {thisShift.trailerNumber||"—"}</Text>}
             <Text style={styles.label}>{t("Truck #")}</Text>
             <TextInput
               style={styles.input}
@@ -230,7 +238,7 @@ export default function SettingsScreen() {
               placeholderTextColor={colors.textMuted}
               value={truckNumber}
               onChangeText={setTruckNumber}
-              keyboardType="numeric"
+
               autoComplete="off"
             />
           </View>

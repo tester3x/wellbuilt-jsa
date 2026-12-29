@@ -16,6 +16,7 @@ function harness(){
   '../modules/wellbuilt-platform/AccountGate':{useAccountReady:()=>ready},
   '../services/PreparedJsaFlow':{PreparedReadContext:{Provider:'PreparedProvider'},resolvePreparedRead:async()=>{reads++;if(release)await new Promise(r=>{release=r;});if(ended)throw Object.assign(Error('ended'),{code:'jsa/offline-not-ready',reason:'period-ended',requestId:id});if(fail)throw Error('not yet ready');return current;},recordPreparedRead:async()=>{}},
   '../services/sso/jsaStartOwner':{supersedeStartForPreparedEntry:async()=>{}},
+  '../services/driverSettings':{shiftVehicle:async()=>({truckNumber:'TEST-S24',trailerNumber:'T-9'})},
   '../services/preparedShiftJsa':{preparedShiftJsa:{proof:async()=>{proofs++;return completed?{}:null;}}},
   '../services/sso/jsaAttestationScope':{readAttestationDraft:async()=>({stepAcks:{}}),writeAttestationDraft:async()=>true},
   '../services/driverAuth':{fetchDriverProfile:async()=>null},
@@ -35,7 +36,7 @@ test('same first job waits for account restoration then opens original populated
  const h=harness();h.render();await h.settle();assert.equal(h.reads,0);
  h.ready(true);h.render();await h.settle();const tree=h.render();
  assert.equal(h.reads,1);assert.equal(tree.type,'PreparedProvider');assert.equal(tree.props.value.params.wellName,'Well');
- assert.equal(tree.props.value.params.truckNumber,'102');assert.equal(h.returns,0);
+ assert.equal(tree.props.value.params.truckNumber,'TEST-S24');assert.equal(tree.props.value.params.trailerNumber,'T-9');assert.equal(h.returns,0);
 });
 test('retry retains the protected request rather than creating a standalone JSA',async()=>{
  const h=harness();h.ready(true);h.fail(true);h.render();await h.settle();let tree=h.render();

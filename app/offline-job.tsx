@@ -51,7 +51,9 @@ function PreparedJob({id}:{id:string}){
     stepsAcknowledged:current.assessment.steps.every((s:any)=>stepAcks[s.id]===true)}))throw Error('Could not preserve your JSA draft. Please retry.');
   }
   const profile=await import('../services/driverAuth').then(m=>m.fetchDriverProfile()).catch(()=>null);
-  const base={driverName:String(current.request.job.driverName||profile?.legalName||''),truckNumber:String(current.request.job.truckNumber||profile?.truckNumber||''),
+  const vehicle=await import('../services/driverSettings').then(m=>m.shiftVehicle(current.request.grant)).catch(()=>null);
+  if(!live)return;
+  const base={trailerNumber:vehicle?.trailerNumber??String(current.request.job.trailerNumber||profile?.trailerNumber||''),driverName:String(current.request.job.driverName||profile?.legalName||''),truckNumber:vehicle?.truckNumber??String(current.request.job.truckNumber||profile?.truckNumber||''),
    date:current.request.grant.policyDay,operator:current.request.job.operator,wellName:current.request.job.wellName,
    jobActivityName:current.request.job.jobType,assessmentSteps:JSON.stringify(current.assessment.steps),assessmentBundle:JSON.stringify(current.assessment)};
   if(live){setSavedDraft(old);setParams(base);setVerified(current);}
