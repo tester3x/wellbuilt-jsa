@@ -1,3 +1,4 @@
+import {settings as sharedDefaults,shiftVehicle} from '../services/driverSettings';
 import {signatureImageCss} from '../services/signatureDisplay';
 import { BrandedAlert as Alert } from '../services/brandedAlert';
 import { Stack, useRouter } from "expo-router";
@@ -101,6 +102,20 @@ export default function SettingsScreen() {
     })();
   }, []);
 
+  const editing=React.useRef(false);
+  useEffect(()=>{
+    if(!governedProfile || !driverId)return;
+    return sharedDefaults.onReturn(()=>!editing.current,p=>{
+      if(p.driverId!==driverId)return;
+      defaults.current={truckNumber:p.truckNumber??'',trailerNumber:p.trailerNumber??''};
+      setTruckNumber(defaults.current.truckNumber);
+      setTrailerNumber(defaults.current.trailerNumber);
+      setLegalName(p.legalName||'');setPhone(p.phone||'');setCdl(p.cdl||'');
+      setSignatureImage(p.signature||null);
+      void shiftVehicle().then(setThisShift);
+    });
+  },[governedProfile,driverId]);
+
   const saveProfile = async () => {
     try {
       if (governedProfile) {
@@ -108,6 +123,7 @@ export default function SettingsScreen() {
         const changes={...(defaults.current.truckNumber!==truckNumber?{truckNumber}:{}),...(defaults.current.trailerNumber!==trailerNumber?{trailerNumber}:{})};
         if(Object.keys(changes).length)await updateCanonicalGovernedProfile(changes);
         defaults.current={truckNumber,trailerNumber};
+        editing.current=false;
       } else {
         await Promise.all([
           AsyncStorage.setItem("@jsa/truckNumber", truckNumber),
@@ -237,7 +253,7 @@ export default function SettingsScreen() {
               placeholder={t("e.g. 105")}
               placeholderTextColor={colors.textMuted}
               value={truckNumber}
-              onChangeText={setTruckNumber}
+              onChangeText={value=>{editing.current=true;setTruckNumber(value);}}
 
               autoComplete="off"
             />
@@ -250,7 +266,7 @@ export default function SettingsScreen() {
               placeholder={t("e.g. 205")}
               placeholderTextColor={colors.textMuted}
               value={trailerNumber}
-              onChangeText={setTrailerNumber}
+              onChangeText={value=>{editing.current=true;setTrailerNumber(value);}}
               autoComplete="off"
             />
           </View>

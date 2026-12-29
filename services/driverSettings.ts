@@ -88,6 +88,19 @@ export function driverSettings(user:()=>User|null|undefined) {
   return {refresh,
     async cached(){const u=user();return u?run(u,undefined,true).catch(()=>null):null;},
     save(changes:Settings){const u=user();if(!u)throw Error('Driver sign-in required');return schedule(()=>run(u,changes));},
+    onReturn(canApply:()=>boolean,apply:(p:Snapshot)=>void){
+      let revision=0;
+      const sub=AppState.addEventListener('change',state=>{
+        const request=++revision;
+        if(state!=='active'||!canApply())return;
+        const owner=user();
+        if(!owner)return;
+        void refresh().then(p=>{
+          if(p && request===revision && owner===user() && canApply())apply(p);
+        });
+      });
+      return ()=>{revision++;sub.remove();};
+    },
     observe(){void refresh();const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh();});return ()=>sub.remove();},
   };
 }

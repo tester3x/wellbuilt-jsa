@@ -45,3 +45,16 @@ if(api.shiftVehicle)test('temporary assignment including empty trailer never wri
  assert.equal(await api.shiftVehicle(),null);
  assert.equal(old,calls);
 });
+
+test('foreground updates open Settings without writing, clobbering edits or updating a closed screen',async()=>{
+ const old=calls; let notify,dirty=false,shown='102';
+ mods['react-native'].AppState={addEventListener:(_,cb)=>{notify=cb;return {remove(){notify=null;}}}};
+ user=mockUser('driver');offline=false;remote.truckNumber='121';
+ const client=api.driverSettings(()=>user);
+ const stop=client.onReturn(()=>!dirty,p=>{shown=p.truckNumber;});
+ notify('background');assert.equal(shown,'102');
+ notify('active');await client.refresh();assert.equal(shown,'121');
+ remote.truckNumber='122';notify('active');dirty=true;await client.refresh();assert.equal(shown,'121');
+ dirty=false;notify('active');stop();await client.refresh();assert.equal(shown,'121');
+ assert.equal(notify,null);assert.equal(calls,old);
+});
