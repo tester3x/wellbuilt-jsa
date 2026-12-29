@@ -1,0 +1,35 @@
+{
+  "sourceCommit": "0019c881c6709271fedbc8afe5413a59a23fd623",
+  "branch": "feat/jsa-register-join-code-20260917",
+  "checkout": "C:\\dev\\JSA",
+  "remote": "https://github.com/tester3x/wellbuilt-jsa.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v131",
+  "reservationTagObject": "204348ff873603c062bd6dcbbfc810f6209f195d",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.syconik801.jsaapp",
+  "versionCode": 131,
+  "signingSha256": "fc833ec7502cead7c5f7b0e5e394a2f7958ded629e92edb5ec7ff9522722d459",
+  "artifact": "C:\\dev\\release-artifacts\\jsa-131-0019c88\\com.syconik801.jsaapp-vc131.apk",
+  "apkSha256": "8ab69fafc017173becc000a40eb67d207240cb0b135310fc35ca8ff4b1e28a2f",
+  "completedAt": "2026-12-29T18:22:08.376Z",
+  "installed": true,
+  "installation": {
+    "Fold": {
+      "sha256Verified": true,
+      "at": "2026-12-29T18:23:49.6869598Z",
+      "firstInstall": "2026-08-20 00:36:57"
+    },
+    "S24": {
+      "firstInstall": "2026-03-14 07:30:27",
+      "sha256Verified": true,
+      "at": "2026-12-29T18:22:16.3057101Z"
+    }
+  },
+  "checks": "55 tests and TypeScript passed. Unsaved edit survived S24 app switch.",
+  "validation": "S24 verified first. Fold open Settings form picked up Suite truck change on foreground, same PID and trailer retained.",
+  "reconciliation": "Reviewed current origin branches against prior release. Unpushed other-machine work cannot be detected."
+}
