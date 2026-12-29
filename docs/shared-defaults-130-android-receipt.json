@@ -1,0 +1,28 @@
+{
+  "sourceCommit": "6120f11fff3193b5971d292d95f6ded0ad664d9b",
+  "branch": "feat/jsa-register-join-code-20260917",
+  "checkout": "C:\\dev\\JSA",
+  "remote": "https://github.com/tester3x/wellbuilt-jsa.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v130",
+  "reservationTagObject": "4ab808ca80937840da9b65cdd1063a974bb7b418",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.syconik801.jsaapp",
+  "versionCode": 130,
+  "signingSha256": "fc833ec7502cead7c5f7b0e5e394a2f7958ded629e92edb5ec7ff9522722d459",
+  "artifact": "C:\\dev\\release-artifacts\\jsa-130-6120f11\\com.syconik801.jsaapp-vc130.apk",
+  "apkSha256": "fa2f36415be262c458fd191fdf8d01956ed0ed86367cee2200ca216e8bd0b20c",
+  "completedAt": "2026-12-29T17:35:34.169Z",
+  "installed": true,
+  "installation": {
+    "firstInstall": "2026-03-14 07:30:27",
+    "sha256Verified": true,
+    "at": "2026-12-29T17:35:54.4278947Z"
+  },
+  "checks": "54 automated tests including prepared entry shift precedence, TypeScript noEmit and git diff check passed.",
+  "validation": "On S24, Settings displayed temporary truck and trailer separately from both saved defaults. Existing signed JSA untouched. No new assessment submitted.",
+  "reconciliation": "Reviewed current origin branches against prior release. Unpushed other-machine work cannot be detected."
+}
