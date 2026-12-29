@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,BackHandler,Linking,Pressable,Text,View} from 'react-native';
-import {Stack,useLocalSearchParams} from 'expo-router';
+import {Stack,useLocalSearchParams,useNavigation} from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {PreparedReadContext,resolvePreparedRead,recordPreparedRead,type PreparedReadFlow} from '../services/PreparedJsaFlow';
 import {preparedShiftJsa} from '../services/preparedShiftJsa';
@@ -20,6 +20,7 @@ export default function OfflineJob(){
  return <PreparedJob key={id} id={id}/>;
 }
 function PreparedJob({id}:{id:string}){
+ const navigation=useNavigation();
  const accountReady=require('../modules/wellbuilt-platform/AccountGate').useAccountReady() as boolean;
  const {accent}=useTheme();
  const [verified,setVerified]=useState<Awaited<ReturnType<typeof resolvePreparedRead>>|null>(null);
@@ -38,6 +39,8 @@ function PreparedJob({id}:{id:string}){
   const proof=await preparedShiftJsa.proof(current.request.job.jobRef);
   if(!live)return;
   if(proof){
+   if(!navigation.isFocused()){setError("Reopen the current job from Tickets.");return;}
+   console.info("[JSA] Returning verified existing proof to Tickets");
    await Linking.openURL('wellbuilt-tickets://jsa-return?v=1&requestId='+encodeURIComponent(id)+'&status=completed');return;
   }
   const old=JSON.parse(await AsyncStorage.getItem('preparedJsaDraft/'+id)||'null');
@@ -55,13 +58,15 @@ function PreparedJob({id}:{id:string}){
  })().catch(async e=>{
   if(!live)return;
   if(e?.code==='jsa/offline-not-ready'&&e?.reason==='period-ended'&&e.requestId===id){
+   if(!navigation.isFocused()){setError("Reopen the current job from Tickets.");return;}
+   console.info("[JSA] Returning ended period to Tickets");
    // Let Tickets resolve its owned job under the current server policy. This
    // callback is explicitly not completed and grants no Start permission.
    try{await Linking.openURL('wellbuilt-tickets://jsa-return?v=1&requestId='+encodeURIComponent(id)+'&status=period_ended');return;}
    catch{if(!live)return;}
   }
   if(live)setError(e.message);
- });return()=>{live=false;};},[id,accountReady,retry]);
+ });return()=>{live=false;};},[id,accountReady,retry,navigation]);
  const flow=useMemo<PreparedReadFlow|null>(()=>verified?{
   params,assessment:verified.assessment,savedDraft,
   resolve:()=>resolvePreparedRead(id),

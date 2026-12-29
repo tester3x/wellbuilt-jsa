@@ -45,7 +45,8 @@
       ],
       "expo-secure-store",
       "./plugins/withThermalPrinters",
-      "./plugins/withTicketTimeForms"
+      "./plugins/withTicketTimeForms",
+      "./plugins/withCurrentJsaIntent"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -1,5 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 function harness(){
+ let focused=true,completed=false;const navigation={isFocused:()=>focused};
  let ready=false,id='r'.repeat(43),reads=0,fail=false,ended=false,release=null,proofs=0,returns=0,returnUrl='';
  let cursor=0;const slots=[],effects=[],pending=[];
  const react={createElement:(type,props,...children)=>({type,props:{...props,children}}),
@@ -10,12 +11,12 @@ function harness(){
   assessment:{contentHash:'frozen',steps:[{id:'step'}]}};
  const modules={react,'react-native':{ActivityIndicator:'Spinner',BackHandler:{addEventListener:()=>({remove(){}})},
   Linking:{openURL:async url=>{returns++;returnUrl=url;}},Pressable:'Button',Text:'Text',View:'View'},
-  'expo-router':{Stack:{Screen:'Screen'},useLocalSearchParams:()=>({requestId:id})},
+  'expo-router':{useNavigation:()=>navigation,Stack:{Screen:'Screen'},useLocalSearchParams:()=>({requestId:id})},
   '@react-native-async-storage/async-storage':{getItem:async()=>null},
   '../modules/wellbuilt-platform/AccountGate':{useAccountReady:()=>ready},
   '../services/PreparedJsaFlow':{PreparedReadContext:{Provider:'PreparedProvider'},resolvePreparedRead:async()=>{reads++;if(release)await new Promise(r=>{release=r;});if(ended)throw Object.assign(Error('ended'),{code:'jsa/offline-not-ready',reason:'period-ended',requestId:id});if(fail)throw Error('not yet ready');return current;},recordPreparedRead:async()=>{}},
   '../services/sso/jsaStartOwner':{supersedeStartForPreparedEntry:async()=>{}},
-  '../services/preparedShiftJsa':{preparedShiftJsa:{proof:async()=>{proofs++;return null;}}},
+  '../services/preparedShiftJsa':{preparedShiftJsa:{proof:async()=>{proofs++;return completed?{}:null;}}},
   '../services/sso/jsaAttestationScope':{readAttestationDraft:async()=>({stepAcks:{}}),writeAttestationDraft:async()=>true},
   '../services/driverAuth':{fetchDriverProfile:async()=>null},
   './steps':()=>null,'./ppe':()=>null,'./signoff':()=>null,'./contexts/ThemeContext':{useTheme:()=>({accent:'gold'})}};
@@ -27,7 +28,7 @@ function harness(){
   if(boundary.props.key!==mountedKey){effects.forEach(e=>e?.cleanup?.());slots.length=0;effects.length=0;pending.length=0;mountedKey=boundary.props.key;}
   const tree=boundary.type(boundary.props);pending.splice(0).forEach(fn=>fn());return tree;}
  function button(tree){if(!tree||typeof tree!=='object')return null;if(tree.type==='Button')return tree;for(const child of tree.props?.children||[]){if(Array.isArray(child)){for(const c of child){const b=button(c);if(b)return b;}}else{const b=button(child);if(b)return b;}}return null;}
- return {render,settle,button,current,get reads(){return reads;},get proofs(){return proofs;},get returns(){return returns;},
+ return {focus:v=>{focused=v;},completed:v=>{completed=v;},render,settle,button,current,get reads(){return reads;},get proofs(){return proofs;},get returns(){return returns;},
   get returnUrl(){return returnUrl;},ended:v=>{ended=v;},ready:v=>{ready=v;},fail:v=>{fail=v;},id:v=>{id=v;},delay:()=>{release=true;},resume:()=>{release();release=null;}};
 }
 test('same first job waits for account restoration then opens original populated flow without a second Tickets launch',async()=>{
@@ -67,4 +68,15 @@ test('second job starts at Steps even when first job was left on signoff; same j
  assert.equal(tree.type,'PreparedProvider');assert.equal(tree.props.children[0].type,stepType);
  assert.equal(tree.props.value.params.wellName,'Second Well');assert.equal(tree.props.value.params.notes,undefined);
  assert.equal(h.returns,0);
+});
+
+for(const result of ['completed','ended']){
+ test('covered job cannot auto-return '+result+' while a new job owns the screen',async()=>{
+  const h=harness();h.ready(true);h[result](true);h.delay();h.render();await h.settle();
+  h.focus(false);h.resume();await h.settle();assert.equal(h.returns,0);
+ });
+}
+test('current job with an existing proof still returns once',async()=>{
+ const h=harness();h.ready(true);h.completed(true);h.render();await h.settle();h.render();
+ assert.equal(h.returns,1);assert.match(h.returnUrl,/status=completed$/);
 });
